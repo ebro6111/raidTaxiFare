@@ -45,5 +45,47 @@ function calculateFare({ distance, service, discountType }) {
     total: round(total),
   };
 }
+// Bookings (in memory) 
+let bookings = [];
+let nextId = 1;
 
+//  Routes 
+app.post("/api/fare", (req, res) => {
+  try {
+    const { distance, service, discountType } = req.body;
+    res.json(calculateFare({ distance: Number(distance), service, discountType }));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post("/api/bookings", (req, res) => {
+  try {
+    const { pickUp, destination, distance, service, discountType } = req.body;
+    if (!pickUp || !destination)
+      return res.status(400).json({ error: "Pickup and destination are required." });
+
+    const fare = calculateFare({ distance: Number(distance), service, discountType });
+    const booking = {
+      id: nextId++,
+      pickUp, destination,
+      ...fare,
+      status: "confirmed",
+      createdAt: new Date().toISOString(),
+    };
+    bookings.push(booking);
+    res.status(201).json(booking);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/bookings", (req, res) => res.json(bookings));
+
+app.delete("/api/bookings/:id", (req, res) => {
+  const booking = bookings.find((b) => b.id === Number(req.params.id));
+  if (!booking) return res.status(404).json({ error: "Booking not found" });
+  booking.status = "cancelled";
+  res.json(booking);
+});
 app.listen(PORT, () => console.log(`Running: http://localhost:${PORT}`));
