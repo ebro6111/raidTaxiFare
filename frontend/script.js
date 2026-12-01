@@ -1,10 +1,13 @@
 
 const form = document.getElementById("taxiForm");
 const result = document.getElementById("result");
-const baseFare = 40;
-const farePerKm = 55;
+const API = "/api";
 
-form.addEventListener("submit", function (event) {
+const showAlert = (type, msg) => {
+    result.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+};
+
+form.addEventListener("submit", async function (event) {
     event.preventDefault();
     const pickUp = document.getElementById("pickupForm").value.trim();
     const destination = document.getElementById("distForm").value.trim();
@@ -76,113 +79,40 @@ form.addEventListener("submit", function (event) {
 
         return;
     }
-    const totalFare = baseFare + (farePerKm * distance);
-    let peakCharge = 0;
-    if (service === "peak") {
-        peakCharge = totalFare * 0.30;
-    }
-    const fareBeforeDiscount = totalFare + peakCharge;
+    try {
+        const res = await fetch(`${API}/fare`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ distance, service, discountType }),
+        });
+        const f = await res.json();
+        if (!res.ok) throw new Error(f.error);
 
-
-    let discountRate = 0;
-    let discountReason = "No Discount";
-
-    if (discountType === "student") {
-
-        discountRate = 0.08;
-        discountReason = "Student Discount (8%)";
-
-    } else if (discountType === "lowIncome") {
-
-        discountRate = 0.10;
-        discountReason = "Low Income Discount (10%)";
-
-    } else if (discountType === "disability") {
-
-        discountRate = 0.30;
-        discountReason = "Disability Discount (30%)";
-
-    }
-
-    const discountAmount = fareBeforeDiscount * discountRate;
-    const taxiFare = fareBeforeDiscount - discountAmount;
-    result.innerHTML = `
+        result.innerHTML = `
         <div class="card border-success">
             <div class="card-header bg-success text-white">
-
-                <h4 class="mb-0">
-                    <i class="bi bi-check-circle-fill"></i>
-                    Ride Fare Calculated
-                </h4>
-
+                <h4 class="mb-0"><i class="bi bi-check-circle-fill"></i> Ride Fare Calculated</h4>
             </div>
-        
             <div class="card-body">
-
-                <p>
-                    <strong>From:</strong>
-                    ${pickUp}
-                </p>
-
-                <p>
-                    <strong>To:</strong>
-                    ${destination}
-                </p>
-
-                <p>
-                    <strong>Distance:</strong>
-                    ${distance} KM
-                </p>
-
-                <p>
-                    <strong>Price per KM:</strong>
-                    ${farePerKm} Birr
-                </p>
-
-                <p>
-                    <strong>Base Fare:</strong>
-                    ${baseFare.toFixed(2)} Birr
-                </p>
-
-                <p>
-                    <strong>Basic Fare:</strong>
-                    ${totalFare.toFixed(2)} Birr
-                </p>
-
-                <p>
-                    <strong>Service:</strong>
-                    ${service === "peak" ? "Peak Hour" : "Regular Schedule"}
-                </p>
-
-                <p>
-                    <strong>Peak Hour Charge:</strong>
-                    ${peakCharge.toFixed(2)} Birr
-                </p>
-
-                <p>
-                    <strong>Discount:</strong>
-                    ${discountReason}
-                </p>
-
-                <p>
-                    <strong>Discount Amount:</strong>
-                    ${discountAmount.toFixed(2)} Birr
-                </p>
-
+                <p><strong>From:</strong> ${pickUp}</p>
+                <p><strong>To:</strong> ${destination}</p>
+                <p><strong>Distance:</strong> ${f.distance} KM</p>
+                <p><strong>Price per KM:</strong> ${f.farePerKm} Birr</p>
+                <p><strong>Base Fare:</strong> ${f.baseFare.toFixed(2)} Birr</p>
+                <p><strong>Basic Fare:</strong> ${f.basicFare.toFixed(2)} Birr</p>
+                <p><strong>Service:</strong> ${f.service === "peak" ? "Peak Hour" : "Regular Schedule"}</p>
+                <p><strong>Peak Hour Charge:</strong> ${f.peakCharge.toFixed(2)} Birr</p>
+                <p><strong>Discount:</strong> ${f.discountReason}</p>
+                <p><strong>Discount Amount:</strong> ${f.discountAmount.toFixed(2)} Birr</p>
                 <hr>
-
-                <h4 class="text-success">
-                    Total Fare: ${taxiFare.toFixed(2)} Birr
-                </h4>
-
+                <h4 class="text-success">Total Fare: ${f.total.toFixed(2)} Birr</h4>
             </div>
-
-        </div>
-
-    `;
-    result.scrollIntoView({ behavior: "smooth", block: "start" });
+        </div>`;
+        result.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+        showAlert("danger", err.message || "Could not reach the server.");
+    }
 });
 form.addEventListener("reset", function () {
     result.innerHTML = "";
 });
-
